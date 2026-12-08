@@ -1,0 +1,961 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Oops! Error Message Study</title>
+<meta name="claude:search" content="A small usability study kit that tests whether helpful error messages help people fix form mistakes faster than vague ones. A researcher starts a session, a participant fills in a pretend signup form twice, and the page times each attempt, collects 1 to 7 ratings and shows averages, bar charts and a CSV export. Clean Swiss-style layout in black, white and signal red, like an A/B test or usability testing tool.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&display=swap" rel="stylesheet">
+<style>
+/* VOICE   everyday research tool: calm, exact, like a student's lab instrument
+   IDEA    a Swiss type-specimen sheet: giant letters A and B hang in the left column
+   PICTURE the same date field shown twice, same red, different words
+   COLOUR  white, black, signal red for errors and the helpful version, one grey
+   TYPE    Archivo wide 800 for headings, Archivo for text
+   LAYOUT  laptop: title row, two specimen rows, three action blocks; phone: everything stacked */
+
+/* ---------- 1. Colours and basics (light and dark mode) ---------- */
+:root{color-scheme:light dark;
+  --bg:light-dark(#ffffff,#0e0e0e);--ink:light-dark(#111111,#f2f2f2);
+  --grey:light-dark(#666666,#a6a6a6);--line:light-dark(#dcdcdc,#2e2e2e);
+  --soft:light-dark(#f5f5f5,#181818);--red:light-dark(#e4002b,#ff4d5e);
+  --on-red:light-dark(#ffffff,#1a0003)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Archivo,system-ui,sans-serif;font-stretch:112%;font-weight:800;line-height:1.05;letter-spacing:-.02em;text-wrap:balance;margin:0}
+h2{font-size:clamp(32px,4.4vw,48px)}
+h3{font-size:20px}
+p{margin:0 0 12px}
+.wrap{max-width:1240px;margin:0 auto}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
+.muted{color:var(--grey)}
+.small{font-size:14px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* ---------- 2. Buttons and inputs ---------- */
+.btn{min-height:44px;padding:10px 18px;font:700 16px Archivo,sans-serif;border:2px solid var(--ink);background:var(--bg);color:var(--ink);cursor:pointer;border-radius:0}
+.btn.primary{background:var(--ink);color:var(--bg)}
+.btn:hover{background:var(--soft)}
+.btn.primary:hover{background:var(--red);border-color:var(--red);color:var(--on-red)}
+.btn:disabled{opacity:.35;cursor:not-allowed}
+.btn.danger{border-color:var(--red);color:var(--red)}
+.link{background:none;border:0;padding:8px 0;min-height:44px;font:600 16px Archivo,sans-serif;color:var(--ink);text-decoration:underline;cursor:pointer}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+
+/* ---------- 3. Top bar ---------- */
+.top{border-top:8px solid var(--ink);display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px max(5vw,16px)}
+.mark{font:800 22px/1 Archivo,sans-serif;font-stretch:112%;letter-spacing:-.02em;background:none;border:0;color:var(--ink);cursor:pointer;padding:8px 0}
+.mark span{color:var(--red)}
+body[data-mode=participant] .nav{display:none}
+body[data-mode=researcher] #stopBtn{display:none}
+
+/* ---------- 4. Home: title and the A/B specimen ---------- */
+.hero{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:16px 40px;align-items:end;margin-bottom:28px}
+.big{font-size:clamp(72px,13vw,156px);line-height:.88;letter-spacing:-.04em}
+.big span{color:var(--red)}
+.lede{font-size:clamp(18px,2vw,22px);line-height:1.4;margin:0;max-width:30ch}
+.spec{display:grid;grid-template-columns:clamp(72px,11vw,150px) minmax(0,1fr) minmax(0,15em);gap:12px 32px;border-top:3px solid var(--ink);padding:22px 0 26px;align-items:start}
+.spec-letter{font:800 clamp(72px,10vw,132px)/.8 Archivo,sans-serif;font-stretch:112%}
+.spec-letter.b{color:var(--red)}
+.spec label{display:block;font-weight:700;margin-bottom:6px}
+.fake{border:2px solid var(--red);padding:12px 14px;font-size:18px;max-width:420px;background:var(--bg)}
+.spec .err{font-size:17px}
+.spec-say{font-size:17px;line-height:1.4;padding-top:30px}
+.spec-say b{display:block}
+.same{border-top:3px solid var(--ink);padding-top:14px;font-weight:700;font-size:18px}
+.thanks-title{font-size:clamp(48px,9vw,96px)}
+@media(max-width:700px){.hero{grid-template-columns:1fr}.spec{grid-template-columns:64px minmax(0,1fr)}.spec-letter{font-size:64px}.spec-say{grid-column:2;padding-top:0}}
+
+/* ---------- 5. Home: the three action blocks ---------- */
+.acts-band{background:var(--soft)}
+.acts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px 40px}
+.act{border-top:3px solid var(--ink);padding-top:16px;display:flex;flex-direction:column;gap:12px;align-items:flex-start}
+.act p{margin:0}
+.pid{display:flex;align-items:center;border:2px solid var(--ink);background:var(--bg)}
+.pid span{padding:0 4px 0 12px;font-weight:800;font-size:18px}
+.pid input{width:5em;border:0;background:none;color:var(--ink);font:700 18px Archivo,sans-serif;padding:10px 8px;min-height:44px}
+.count{font:800 clamp(48px,6vw,72px)/1 Archivo,sans-serif;font-stretch:112%}
+.warn{color:var(--red);font-weight:600}
+@media(max-width:900px){.acts{grid-template-columns:1fr}}
+
+/* ---------- 6. Consent, intro, rating and thank-you pages ---------- */
+.narrow{max-width:680px}
+.narrow h2{margin-bottom:20px}
+.narrow ul{padding-left:20px;margin:0 0 20px}
+.narrow li{margin-bottom:8px}
+.check{display:flex;gap:12px;align-items:flex-start;font-weight:600;margin:20px 0;cursor:pointer}
+.check input{width:24px;height:24px;margin:0;flex:none;accent-color:var(--red)}
+.step{font-weight:700;color:var(--grey);margin-bottom:8px}
+fieldset{border:0;padding:0;margin:0 0 32px}
+legend{font-weight:700;font-size:19px;margin-bottom:12px;padding:0}
+.dots{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;max-width:560px}
+.dots button,.choices button{min-height:52px;font:700 18px Archivo,sans-serif;border:2px solid var(--ink);background:var(--bg);color:var(--ink);cursor:pointer}
+.dots button[aria-pressed=true],.choices button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.ends{display:flex;justify-content:space-between;max-width:560px;font-size:14px;color:var(--grey);margin-top:6px}
+.choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;max-width:560px}
+.choices button{font-size:16px;padding:8px}
+textarea{width:100%;min-height:110px;font:16px/1.5 Archivo,sans-serif;padding:12px;border:2px solid var(--ink);background:var(--bg);color:var(--ink);border-radius:0}
+.researcher{border-top:3px solid var(--ink);margin-top:40px;padding-top:20px}
+@media(max-width:480px){.choices{grid-template-columns:1fr}.dots{gap:4px}}
+
+/* ---------- 7. The task: details card + pretend signup form ---------- */
+.task-head{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;align-items:baseline;margin-bottom:20px}
+.pill{border:2px solid var(--red);color:var(--red);font-weight:700;padding:4px 10px;font-size:14px}
+.task-grid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(20px,4vw,48px);align-items:start}
+.ticket{border:2px solid var(--ink)}
+.ticket h3{background:var(--ink);color:var(--bg);padding:12px 18px;font-size:18px}
+.ticket .how{padding:14px 18px 4px;margin:0;font-weight:600}
+.ticket dl{margin:0;padding:4px 18px 10px}
+.ticket dt{font-size:14px;color:var(--grey);margin-top:12px}
+.ticket dd{margin:0;font-size:21px;font-weight:700;overflow-wrap:anywhere;padding-bottom:10px;border-bottom:1px solid var(--line)}
+.ticket dd:last-child{border-bottom:0;font-size:16px;font-weight:600}
+.app{background:var(--soft);padding:clamp(20px,3vw,32px)}
+.brand{display:flex;align-items:center;gap:8px;font-weight:700;margin-bottom:6px}
+.brand i{width:18px;height:18px;border-radius:50%;border:4px solid var(--ink)}
+.app h3{font-size:26px;margin-bottom:18px}
+.banner{background:var(--red);color:var(--on-red);padding:12px 14px;font-weight:700;margin-bottom:18px}
+.field{margin-bottom:16px}
+.field label{display:block;font-weight:700;margin-bottom:6px}
+.field input{width:100%;font:16px Archivo,sans-serif;padding:12px 14px;border:2px solid var(--grey);background:var(--bg);color:var(--ink);border-radius:0}
+.field input[aria-invalid=true]{border-color:var(--red)}
+.err{color:var(--red);font-weight:600;font-size:15px;margin:6px 0 0}
+.err:empty{display:none}
+.pass{display:flex}
+.pass input{flex:1}
+.pass button{border:2px solid var(--grey);border-left:0;background:var(--bg);color:var(--ink);font:600 15px Archivo,sans-serif;padding:0 14px;cursor:pointer}
+@media(max-width:760px){.task-grid{grid-template-columns:1fr}}
+
+/* ---------- 8. Results ---------- */
+.res-head{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px 40px;align-items:end;margin-bottom:28px}
+.res-head p{margin:12px 0 0;font-size:18px;max-width:60ch}
+.res-n{text-align:right}
+.metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px 40px;margin-bottom:28px}
+.metric{border-top:3px solid var(--ink);padding-top:14px}
+.metric h3{font-size:19px}
+.metric .hint{font-size:14px;color:var(--grey);margin:2px 0 12px}
+.bar-row{display:grid;grid-template-columns:5.2em minmax(0,1fr) max-content;gap:10px;align-items:center;margin-bottom:8px}
+.bar-name{font-size:14px;font-weight:600}
+.track{height:16px;background:var(--line)}
+.bar{display:block;height:100%;transition:width .5s ease}
+.bar.a{background:var(--grey)}
+.bar.b{background:var(--red)}
+.bar-val{font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums;text-align:right;min-width:4.5em}
+.people{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.person{width:22px;height:22px;background:var(--line)}
+.person.B{background:var(--red)}
+.person.A{background:var(--grey)}
+.key{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:14px}
+.key i{display:inline-block;width:12px;height:12px;margin-right:6px;vertical-align:-1px}
+.caveat{border-left:4px solid var(--red);padding:4px 0 4px 14px;margin:0 0 28px;max-width:70ch}
+.scroll{overflow-x:auto;margin-bottom:24px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13px;color:var(--grey);font-weight:700;white-space:nowrap}
+th.n{text-align:right}
+td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+th.grp{color:var(--ink);font-size:14px;border-bottom:2px solid var(--ink)}
+td.note{min-width:14em;max-width:24em}
+.tiny{min-height:36px;padding:4px 10px;font-size:14px}
+#csvBox{font-family:ui-monospace,monospace;font-size:13px;min-height:160px;margin-bottom:16px}
+.status{font-weight:600}
+.empty{border-top:3px solid var(--ink);padding-top:18px;max-width:60ch}
+@media(max-width:900px){.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.metrics{grid-template-columns:1fr}.res-head{grid-template-columns:1fr}.res-n{text-align:left}table{font-size:13px}th,td{padding:6px 4px}}
+</style>
+</head>
+<body data-mode="researcher">
+
+<!-- ===================== TOP BAR ===================== -->
+<header class="top">
+  <button class="mark" id="homeLink" type="button">Oops<span>!</span></button>
+  <nav class="nav row">
+    <button class="link" type="button" data-go="home">Home</button>
+    <button class="link" type="button" data-go="results">Results</button>
+  </nav>
+  <button class="btn tiny" type="button" id="stopBtn">Stop session</button>
+</header>
+
+<main>
+<!-- ===================== SCREEN: HOME ===================== -->
+<section class="view" id="home">
+  <div class="band"><div class="wrap">
+    <div class="hero">
+      <h1 class="big">Oops<span>!</span></h1>
+      <p class="lede">A small study: do helpful error messages help people fix their mistakes faster than vague ones?</p>
+    </div>
+
+    <div class="spec">
+      <div class="spec-letter">A</div>
+      <div>
+        <label>Date of birth</label>
+        <div class="fake">5/3/1998</div>
+        <p class="err">Invalid date</p>
+      </div>
+      <p class="spec-say"><b>Vague words</b>Says something is wrong, but not what or how to fix it.</p>
+    </div>
+    <div class="spec">
+      <div class="spec-letter b">B</div>
+      <div>
+        <label>Date of birth</label>
+        <div class="fake">5/3/1998</div>
+        <p class="err">Write the date as DD/MM/YYYY, for example 05/03/1998.</p>
+      </div>
+      <p class="spec-say"><b>Helpful words</b>Says what went wrong and shows an example of the fix.</p>
+    </div>
+    <p class="same">Same form, same layout, same red. Only the words change.</p>
+  </div></div>
+
+  <div class="band acts-band"><div class="wrap acts">
+    <div class="act">
+      <h3>Run a session</h3>
+      <p>Enter the person's number, press start, then hand them the device.</p>
+      <div class="row">
+        <label class="pid" for="pidInput"><span>P</span><input id="pidInput" type="number" min="1" inputmode="numeric" aria-label="Participant number"></label>
+        <button class="btn primary" type="button" id="startBtn">Start session</button>
+      </div>
+      <p class="small muted">Odd numbers see version A first, even numbers see B first, so practice doesn't favour one version.</p>
+      <p class="small warn" id="storageWarn" hidden>This browser can't save results. Copy them from Results after every session.</p>
+    </div>
+    <div class="act">
+      <h3>Try it yourself</h3>
+      <p>Fill in the form as a visitor would. Nothing is saved, so it's good for showing your portfolio.</p>
+      <div class="row">
+        <button class="btn" type="button" data-demo="A">Try version A</button>
+        <button class="btn" type="button" data-demo="B">Try version B</button>
+      </div>
+    </div>
+    <div class="act">
+      <h3>Results</h3>
+      <div class="count" id="homeCount">0</div>
+      <p id="homeCountLabel">people tested on this device</p>
+      <button class="btn" type="button" data-go="results">Open results</button>
+    </div>
+  </div></div>
+</section>
+
+<!-- ===================== SCREEN: CONSENT ===================== -->
+<section class="view" id="consent" hidden>
+  <div class="band"><div class="wrap narrow">
+    <h2>Before we start</h2>
+    <ul>
+      <li>This is a student research project about how error messages are written.</li>
+      <li>It takes about 10 minutes.</li>
+      <li>We record how long you take, how many tries you need, and your answers to a few questions. We don't record your name or anything you type into the form.</li>
+      <li>You are only a number (<b id="consentPid">P01</b>), so your answers stay anonymous.</li>
+      <li>You can stop at any time without giving a reason.</li>
+    </ul>
+    <label class="check"><input type="checkbox" id="agree"> I have read this and I agree to take part.</label>
+    <button class="btn primary" type="button" id="agreeBtn" disabled>Continue</button>
+  </div></div>
+</section>
+
+<!-- ===================== SCREEN: INSTRUCTIONS ===================== -->
+<section class="view" id="intro" hidden>
+  <div class="band"><div class="wrap narrow">
+    <h2>What you'll do</h2>
+    <ul>
+      <li>You'll create an account on a pretend train app, <b>twice</b>.</li>
+      <li>Each time, a card shows the details to type. <b>Type them exactly as written, even if they look wrong.</b></li>
+      <li>If the form shows a problem, try to fix it, then press the button again.</li>
+      <li>We are testing the form, not you. There are no wrong answers.</li>
+      <li>Please think out loud: say what you're looking at and what confuses you.</li>
+    </ul>
+    <button class="btn primary" type="button" id="introBtn">Start task 1</button>
+  </div></div>
+</section>
+
+<!-- ===================== SCREEN: THE TASK ===================== -->
+<section class="view" id="task" hidden>
+  <div class="band"><div class="wrap">
+    <div class="task-head">
+      <h2 id="taskTitle">Task 1 of 2</h2>
+      <span class="pill" id="demoPill" hidden></span>
+    </div>
+    <div class="task-grid">
+      <div class="ticket">
+        <h3>Your details</h3>
+        <p class="how">Type these exactly as written, even if they look wrong.</p>
+        <dl id="cardList"></dl>
+      </div>
+
+      <div class="app">
+        <div class="brand"><i></i>Pretend Rail</div>
+        <h3>Create your account</h3>
+        <form id="signup" novalidate autocomplete="off">
+          <div class="banner" id="banner" role="alert" hidden></div>
+          <div class="field">
+            <label for="f-name">Full name</label>
+            <input id="f-name" data-field="name" autocomplete="off" aria-describedby="e-name">
+            <p class="err" id="e-name"></p>
+          </div>
+          <div class="field">
+            <label for="f-email">Email</label>
+            <input id="f-email" data-field="email" inputmode="email" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="e-email">
+            <p class="err" id="e-email"></p>
+          </div>
+          <div class="field">
+            <label for="f-phone">Mobile number</label>
+            <input id="f-phone" data-field="phone" inputmode="tel" autocomplete="off" aria-describedby="e-phone">
+            <p class="err" id="e-phone"></p>
+          </div>
+          <div class="field">
+            <label for="f-dob">Date of birth</label>
+            <input id="f-dob" data-field="dob" autocomplete="off" aria-describedby="e-dob">
+            <p class="err" id="e-dob"></p>
+          </div>
+          <div class="field">
+            <label for="f-password">Password</label>
+            <div class="pass">
+              <input id="f-password" data-field="password" type="password" autocomplete="new-password" aria-describedby="e-password">
+              <button type="button" id="showPass">Show</button>
+            </div>
+            <p class="err" id="e-password"></p>
+          </div>
+          <div class="row">
+            <button class="btn primary" type="submit">Create account</button>
+            <button class="link" type="button" id="stuckBtn" hidden>I'm stuck, skip this task</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div></div>
+</section>
+
+<!-- ===================== SCREEN: RATING (after each task) ===================== -->
+<section class="view" id="rate" hidden>
+  <div class="band"><div class="wrap narrow">
+    <p class="step" id="rateStep">Task 1 of 2 done</p>
+    <h2>How was that?</h2>
+    <fieldset>
+      <legend>Overall, how easy or difficult was this task?</legend>
+      <div class="dots" id="easeScale"></div>
+      <div class="ends"><span>1 = Very difficult</span><span>7 = Very easy</span></div>
+    </fieldset>
+    <fieldset id="clarityBox">
+      <legend>When something went wrong, how clear were the messages?</legend>
+      <div class="dots" id="clarityScale"></div>
+      <div class="ends"><span>1 = Not clear at all</span><span>7 = Very clear</span></div>
+    </fieldset>
+    <button class="btn primary" type="button" id="rateBtn" disabled>Next</button>
+  </div></div>
+</section>
+
+<!-- ===================== SCREEN: LAST QUESTION ===================== -->
+<section class="view" id="final" hidden>
+  <div class="band"><div class="wrap narrow">
+    <p class="step">Last question</p>
+    <h2>Which form made it easier to fix your mistakes?</h2>
+    <fieldset>
+      <legend class="muted small">Pick one</legend>
+      <div class="choices" id="prefChoices">
+        <button type="button" data-v="first" aria-pressed="false">The first one</button>
+        <button type="button" data-v="second" aria-pressed="false">The second one</button>
+        <button type="button" data-v="same" aria-pressed="false">No difference</button>
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend>Anything else you'd like to tell us? <span class="muted">(optional)</span></legend>
+      <textarea id="comment"></textarea>
+    </fieldset>
+    <button class="btn primary" type="button" id="finishBtn" disabled>Finish</button>
+  </div></div>
+</section>
+
+<!-- ===================== SCREEN: THANK YOU ===================== -->
+<section class="view" id="thanks" hidden>
+  <div class="band"><div class="wrap narrow">
+    <h1 class="big thanks-title">Thank you<span>!</span></h1>
+    <p class="lede" style="margin-top:16px">Your answers are saved. Please hand the device back to the researcher.</p>
+    <div class="researcher">
+      <h3>For the researcher</h3>
+      <p class="muted">What did you notice? Where did they pause, what did they say out loud, what did they try?</p>
+      <textarea id="notes" aria-label="Researcher notes"></textarea>
+      <div class="row" style="margin-top:12px">
+        <button class="btn primary" type="button" id="notesBtn">Save notes and go home</button>
+      </div>
+    </div>
+  </div></div>
+</section>
+
+<!-- ===================== SCREEN: DEMO FINISHED ===================== -->
+<section class="view" id="demoEnd" hidden>
+  <div class="band"><div class="wrap narrow">
+    <p class="step" id="demoEndStep">Version A</p>
+    <h2 id="demoEndTitle">Done</h2>
+    <p class="lede" id="demoEndText" style="margin:16px 0 24px"></p>
+    <div class="row">
+      <button class="btn primary" type="button" id="demoOther">Try the other version</button>
+      <button class="btn" type="button" data-go="home">Back home</button>
+    </div>
+  </div></div>
+</section>
+
+<!-- ===================== SCREEN: RESULTS ===================== -->
+<section class="view" id="results" hidden>
+  <div class="band"><div class="wrap">
+    <div class="res-head">
+      <div>
+        <h2 id="resTitle">No results yet</h2>
+        <p id="resSub"></p>
+      </div>
+      <div class="res-n"><div class="count" id="resCount">0</div><span class="muted">people tested</span></div>
+    </div>
+
+    <div class="empty" id="resEmpty">
+      <p>Run your first session from Home. Each person you test adds one row here, and the charts fill in by themselves.</p>
+    </div>
+
+    <div id="resBody" hidden>
+      <div class="metrics" id="metrics"></div>
+      <p class="caveat">With 8 to 12 people this is a small study. Treat the numbers as early signs, not proof, and read them together with your notes.</p>
+      <h3 style="margin-bottom:12px">Every session</h3>
+      <div class="scroll"><table id="table"></table></div>
+    </div>
+
+    <div class="row">
+      <button class="btn primary" type="button" id="copyBtn">Copy as CSV</button>
+      <button class="btn" type="button" id="downloadBtn">Download CSV</button>
+      <button class="btn danger" type="button" id="clearBtn">Delete all results</button>
+      <span class="status" id="status" aria-live="polite"></span>
+    </div>
+    <textarea id="csvBox" hidden aria-label="Results as CSV"></textarea>
+  </div></div>
+</section>
+</main>
+
+<script>
+{
+/* =========================================================
+   1. SETTINGS: the two detail cards and the vague words
+   Each card has the same kinds of mistakes built in:
+   an email problem, a phone format problem and a date
+   format problem. The password is made up by the person.
+   ========================================================= */
+const CARDS = [
+  { name: 'Asha Rao',    email: 'asha.rao@gmail',        phone: '+91 98200 12345', dob: '5/3/1998' },
+  { name: 'Rahul Mehta', email: 'rahul.mehta.yahoo.com', phone: '09876543210',     dob: '1999-11-22' }
+];
+const LABELS = { name: 'Full name', email: 'Email', phone: 'Mobile number', dob: 'Date of birth' };
+
+// Version A: the vague words (like many real websites)
+const VAGUE = {
+  banner:   'Error: invalid input. Please try again.',
+  name:     'Invalid input',
+  email:    'Invalid email',
+  phone:    'Invalid phone number',
+  dob:      'Invalid date',
+  password: 'Password does not meet requirements'
+};
+
+const FIELDS = ['name', 'email', 'phone', 'dob', 'password'];
+const STORE_KEY = 'oops-study-sessions-v1';
+const $ = id => document.getElementById(id);
+
+/* =========================================================
+   2. SAVING RESULTS ON THIS DEVICE
+   Results live in this browser only (localStorage).
+   Use the same device and browser for every session.
+   ========================================================= */
+let backup = [];
+function loadSessions() {
+  try { return JSON.parse(localStorage.getItem(STORE_KEY)) || []; }
+  catch (e) { return backup; }
+}
+function saveSessions(list) {
+  backup = list;
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(list)); return true; }
+  catch (e) { return false; }
+}
+
+/* =========================================================
+   3. SWITCHING SCREENS
+   Every screen is a <section class="view">. We show one at a time.
+   ========================================================= */
+const PARTICIPANT_SCREENS = ['consent', 'intro', 'task', 'rate', 'final', 'thanks'];
+function show(id) {
+  document.querySelectorAll('.view').forEach(v => { v.hidden = v.id !== id; });
+  // during a real session, hide the menu so the participant can't wander off
+  const isParticipant = session && !session.demo && PARTICIPANT_SCREENS.includes(id);
+  document.body.dataset.mode = isParticipant ? 'participant' : 'researcher';
+  if (id === 'home') renderHome();
+  if (id === 'results') renderResults();
+  window.scrollTo(0, 0);
+}
+
+/* =========================================================
+   4. CHECKING EACH FIELD
+   Returns null when the value is fine, or a "problem"
+   object that says exactly what is wrong.
+   ========================================================= */
+function checkField(field, raw) {
+  const v = raw.trim();
+  if (!v) return { code: 'empty' };
+
+  if (field === 'name') return v.length < 2 ? { code: 'short' } : null;
+
+  if (field === 'email') {
+    if (/\s/.test(v)) return { code: 'spaces' };
+    if (!v.includes('@')) return { code: 'noAt' };
+    if (!/^[^@]+@[^@]+\.[a-z]{2,}$/i.test(v)) return { code: 'noEnding' };
+    return null;
+  }
+
+  if (field === 'phone') {
+    if (/[^0-9]/.test(v)) return { code: 'notDigits' };
+    if (v.length !== 10) return { code: 'length', digits: v.length };
+    return null;
+  }
+
+  if (field === 'dob') {
+    const m = v.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+    if (!m) return { code: 'format' };
+    const day = +m[1], month = +m[2], year = +m[3];
+    const d = new Date(year, month - 1, day);
+    const real = d.getDate() === day && d.getMonth() === month - 1;
+    if (!real || year < 1900 || year > new Date().getFullYear()) return { code: 'notReal' };
+    return null;
+  }
+
+  if (field === 'password') {
+    const missing = [];
+    if (raw.length < 8) missing.push('at least 8 characters');
+    if (!/[A-Z]/.test(raw)) missing.push('a capital letter (A–Z)');
+    if (!/[0-9]/.test(raw)) missing.push('a number (0–9)');
+    return missing.length ? { code: 'weak', missing } : null;
+  }
+  return null;
+}
+
+/* =========================================================
+   5. WRITING THE MESSAGE
+   This is the ONLY thing that is different between A and B.
+   ========================================================= */
+function joinList(items) {
+  if (items.length === 1) return items[0];
+  return items.slice(0, -1).join(', ') + ' and ' + items[items.length - 1];
+}
+
+function helpfulMessage(field, p) {
+  if (field === 'name') return 'Please type your full name.';
+  if (field === 'email') {
+    if (p.code === 'empty')  return 'Please type your email address.';
+    if (p.code === 'spaces') return 'Remove the spaces from your email address.';
+    if (p.code === 'noAt')   return 'Your email needs an @ sign, like name@gmail.com.';
+    return 'Your email is missing its ending, like .com. Example: name@gmail.com.';
+  }
+  if (field === 'phone') {
+    if (p.code === 'empty')     return 'Please type your 10-digit mobile number.';
+    if (p.code === 'notDigits') return 'Use numbers only. Remove spaces, dashes and +91. Example: 9820012345.';
+    if (p.digits > 10) return 'You typed ' + p.digits + ' digits. Mobile numbers have 10, so remove the 0 or 91 at the start.';
+    return 'You typed ' + p.digits + ' digits. Mobile numbers have 10. Check for a missing digit.';
+  }
+  if (field === 'dob') {
+    if (p.code === 'empty')  return 'Please type your date of birth as DD/MM/YYYY.';
+    if (p.code === 'format') return 'Write the date as DD/MM/YYYY, for example 05/03/1998.';
+    return 'That date does not exist. Check the day and the month.';
+  }
+  if (field === 'password') {
+    if (p.code === 'empty') return 'Please make up a password with 8 or more characters, a capital letter and a number.';
+    return 'Your password still needs ' + joinList(p.missing) + '.';
+  }
+  return '';
+}
+
+function messageFor(version, field, problem) {
+  return version === 'A' ? VAGUE[field] : helpfulMessage(field, problem);
+}
+function bannerFor(version, count) {
+  if (version === 'A') return VAGUE.banner;
+  return count === 1 ? '1 thing needs fixing. Look for the red note below.'
+                     : count + ' things need fixing. Look for the red notes below.';
+}
+
+/* =========================================================
+   6. RUNNING A SESSION
+   session = the person being tested now
+   task    = the form on screen now
+   ========================================================= */
+let session = null;
+let task = null;
+
+function nextNumber() {
+  const nums = loadSessions().map(s => parseInt(String(s.participant).replace(/\D/g, ''), 10) || 0);
+  return (nums.length ? Math.max(...nums) : 0) + 1;
+}
+function pidText(n) { return 'P' + String(n).padStart(2, '0'); }
+
+function startSession() {
+  const n = Math.max(1, parseInt($('pidInput').value, 10) || nextNumber());
+  session = {
+    demo: false,
+    participant: pidText(n),
+    order: n % 2 === 1 ? ['A', 'B'] : ['B', 'A'],   // counterbalancing
+    results: {},
+    step: 0
+  };
+  $('consentPid').textContent = session.participant;
+  $('agree').checked = false;
+  $('agreeBtn').disabled = true;
+  show('consent');
+}
+
+function startDemo(version) {
+  session = { demo: true, participant: 'demo', order: [version], results: {}, step: 0 };
+  beginTask(0);
+}
+
+function beginTask(step) {
+  session.step = step;
+  const version = session.order[step];
+  const card = CARDS[session.demo ? 0 : step];
+  task = { version, failed: 0, startedAt: performance.now() };
+
+  // fill the details card
+  $('cardList').innerHTML = Object.keys(LABELS).map(k =>
+    '<dt>' + LABELS[k] + '</dt><dd>' + card[k] + '</dd>'
+  ).join('') + '<dt>Password</dt><dd>Make up a new one. Please don\'t use a real password.</dd>';
+
+  // reset the form
+  $('signup').reset();
+  FIELDS.forEach(f => { $('e-' + f).textContent = ''; $('f-' + f).removeAttribute('aria-invalid'); });
+  $('f-password').type = 'password';
+  $('showPass').textContent = 'Show';
+  $('banner').hidden = true;
+  $('stuckBtn').hidden = true;
+
+  $('taskTitle').textContent = session.demo ? 'Try the form' : 'Task ' + (step + 1) + ' of 2';
+  $('demoPill').hidden = !session.demo;
+  $('demoPill').textContent = 'Version ' + version + (version === 'A' ? ': vague words' : ': helpful words');
+  show('task');
+}
+
+function submitForm(e) {
+  e.preventDefault();
+  const problems = [];
+  FIELDS.forEach(f => {
+    const input = $('f-' + f);
+    const p = checkField(f, input.value);
+    $('e-' + f).textContent = p ? messageFor(task.version, f, p) : '';
+    if (p) { input.setAttribute('aria-invalid', 'true'); problems.push(f); }
+    else input.removeAttribute('aria-invalid');
+  });
+
+  if (problems.length) {
+    task.failed++;
+    $('banner').textContent = bannerFor(task.version, problems.length);
+    $('banner').hidden = false;
+    $('f-' + problems[0]).focus();
+    if (task.failed >= 3) $('stuckBtn').hidden = false;
+    return;
+  }
+  finishTask(true);
+}
+
+function finishTask(finished) {
+  const seconds = Math.round((performance.now() - task.startedAt) / 100) / 10;
+  session.results[task.version] = { seconds, failed: task.failed, finished, ease: null, clarity: null };
+
+  if (session.demo) {
+    $('demoEndStep').textContent = 'Version ' + task.version + (task.version === 'A' ? ': vague words' : ': helpful words');
+    $('demoEndTitle').textContent = finished ? 'Account created' : 'You skipped this one';
+    $('demoEndText').textContent = (finished ? 'You finished in ' : 'You tried for ') + seconds + ' seconds, with '
+      + task.failed + ' failed ' + (task.failed === 1 ? 'try' : 'tries') + '. Now try the other version and feel the difference.';
+    $('demoOther').dataset.v = task.version === 'A' ? 'B' : 'A';
+    show('demoEnd');
+    return;
+  }
+
+  // set up the rating questions
+  rating = { ease: null, clarity: null };
+  buildScale($('easeScale'), v => { rating.ease = v; updateRateBtn(); });
+  buildScale($('clarityScale'), v => { rating.clarity = v; updateRateBtn(); });
+  $('clarityBox').hidden = task.failed === 0;   // no errors seen = nothing to rate
+  $('rateStep').textContent = 'Task ' + (session.step + 1) + ' of 2 ' + (finished ? 'done' : 'skipped');
+  updateRateBtn();
+  show('rate');
+}
+
+/* ---- rating screen ---- */
+let rating = { ease: null, clarity: null };
+function buildScale(box, onPick) {
+  box.innerHTML = [1, 2, 3, 4, 5, 6, 7].map(n =>
+    '<button type="button" data-v="' + n + '" aria-pressed="false">' + n + '</button>').join('');
+  box.onclick = e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    box.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b));
+    onPick(+b.dataset.v);
+  };
+}
+function updateRateBtn() {
+  const needClarity = !$('clarityBox').hidden;
+  $('rateBtn').disabled = !rating.ease || (needClarity && !rating.clarity);
+}
+function saveRating() {
+  const r = session.results[task.version];
+  r.ease = rating.ease;
+  r.clarity = $('clarityBox').hidden ? null : rating.clarity;
+  if (session.step === 0) beginTask(1);
+  else {
+    preference = null;
+    $('comment').value = '';
+    $('prefChoices').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', 'false'));
+    $('finishBtn').disabled = true;
+    show('final');
+  }
+}
+
+/* ---- last question, then save ---- */
+let preference = null;
+let lastSaved = null;
+function finishSession() {
+  const map = { first: session.order[0], second: session.order[1], same: 'same' };
+  const record = {
+    participant: session.participant,
+    date: localStamp(),
+    order: session.order.join(' then '),
+    A: session.results.A,
+    B: session.results.B,
+    preferred: map[preference],
+    comment: $('comment').value.trim(),
+    notes: ''
+  };
+  const list = loadSessions();
+  list.push(record);
+  saveSessions(list);
+  lastSaved = record.participant + '|' + record.date;
+  $('notes').value = '';
+  show('thanks');
+}
+function saveNotes() {
+  const list = loadSessions();
+  const rec = list.find(s => s.participant + '|' + s.date === lastSaved);
+  if (rec) { rec.notes = $('notes').value.trim(); saveSessions(list); }
+  session = null;
+  show('home');
+}
+function localStamp() {
+  const d = new Date(), z = n => String(n).padStart(2, '0');
+  return d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()) + ' ' + z(d.getHours()) + ':' + z(d.getMinutes());
+}
+
+/* =========================================================
+   7. HOME AND RESULTS SCREENS
+   ========================================================= */
+function renderHome() {
+  const n = loadSessions().length;
+  $('homeCount').textContent = n;
+  $('homeCountLabel').textContent = (n === 1 ? 'person' : 'people') + ' tested on this device';
+  $('pidInput').value = nextNumber();
+  let ok = true;
+  try { localStorage.setItem('oops-test', '1'); localStorage.removeItem('oops-test'); } catch (e) { ok = false; }
+  $('storageWarn').hidden = ok;
+}
+
+// safe text: anything people typed is shown as text, never as code
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+function avg(nums) { return nums.length ? nums.reduce((a, b) => a + b, 0) / nums.length : null; }
+function round1(x) { return Math.round(x * 10) / 10; }
+
+// the numbers we compare, one block each
+const METRICS = [
+  { label: 'Time to finish',       hint: 'Seconds, people who finished. Lower is better.', unit: ' s', max: null,
+    get: (list, v) => avg(list.filter(s => s[v].finished).map(s => s[v].seconds)) },
+  { label: 'Failed tries',         hint: 'Times they pressed the button with mistakes. Lower is better.', unit: '', max: null,
+    get: (list, v) => avg(list.map(s => s[v].failed)) },
+  { label: 'Finished the task',    hint: 'Didn\'t press "I\'m stuck". Higher is better.', unit: '%', max: 100,
+    get: (list, v) => 100 * list.filter(s => s[v].finished).length / list.length },
+  { label: 'Ease rating',          hint: 'From 1 (very difficult) to 7 (very easy).', unit: ' / 7', max: 7,
+    get: (list, v) => avg(list.map(s => s[v].ease).filter(x => x != null)) },
+  { label: 'Clarity of messages',  hint: 'From 1 (not clear) to 7 (very clear).', unit: ' / 7', max: 7,
+    get: (list, v) => avg(list.map(s => s[v].clarity).filter(x => x != null)) }
+];
+
+function barRow(name, cls, value, max, unit) {
+  const width = value == null ? 0 : Math.min(100, value / max * 100);
+  const label = value == null ? '–' : (unit === '%' ? Math.round(value) : round1(value)) + unit;
+  return '<div class="bar-row"><span class="bar-name">' + name + '</span>'
+    + '<span class="track"><span class="bar ' + cls + '" style="width:' + width + '%"></span></span>'
+    + '<span class="bar-val">' + label + '</span></div>';
+}
+
+function renderResults() {
+  const list = loadSessions();
+  const n = list.length;
+  $('resCount').textContent = n;
+  $('resEmpty').hidden = n > 0;
+  $('resBody').hidden = n === 0;
+  if (!n) { $('resTitle').textContent = 'No results yet'; $('resSub').textContent = ''; return; }
+
+  // headline: the main finding, worked out from the data
+  const tA = METRICS[0].get(list, 'A'), tB = METRICS[0].get(list, 'B');
+  if (tA && tB) {
+    const diff = Math.round((tA - tB) / tA * 100);
+    $('resTitle').textContent = diff > 0 ? 'With helpful messages, people finished ' + diff + '% faster'
+      : diff < 0 ? 'Helpful messages were ' + (-diff) + '% slower in this group'
+      : 'Both versions took about the same time';
+    $('resSub').textContent = 'Average time: ' + round1(tA) + ' seconds with vague messages (A) and '
+      + round1(tB) + ' seconds with helpful ones (B).';
+  } else {
+    $('resTitle').textContent = 'Not enough finished tasks to compare yet';
+    $('resSub').textContent = '';
+  }
+
+  // one block per number, plus who preferred what
+  const blocks = METRICS.map(m => {
+    const a = m.get(list, 'A'), b = m.get(list, 'B');
+    const max = m.max || Math.max(a || 0, b || 0) || 1;
+    return '<div class="metric"><h3>' + m.label + '</h3><p class="hint">' + m.hint + '</p>'
+      + barRow('A: vague', 'a', a, max, m.unit) + barRow('B: helpful', 'b', b, max, m.unit) + '</div>';
+  });
+  const count = v => list.filter(s => s.preferred === v).length;
+  blocks.push('<div class="metric"><h3>Which one they preferred</h3><p class="hint">One square per person.</p>'
+    + '<div class="people">' + list.map(s => '<span class="person ' + esc(s.preferred) + '" title="' + esc(s.participant) + '"></span>').join('') + '</div>'
+    + '<div class="key"><span><i style="background:var(--red)"></i>B: helpful ' + count('B') + '</span>'
+    + '<span><i style="background:var(--grey)"></i>A: vague ' + count('A') + '</span>'
+    + '<span><i style="background:var(--line)"></i>No difference ' + count('same') + '</span></div></div>');
+  $('metrics').innerHTML = blocks.join('');
+
+  // the table of every session
+  const cell = r => r.finished ? round1(r.seconds) + ' s' : 'skipped';
+  const prefName = { A: 'A', B: 'B', same: 'Same' };
+  $('table').innerHTML =
+    '<thead><tr><th></th><th></th><th></th><th class="grp" colspan="4">A: vague</th><th class="grp" colspan="4">B: helpful</th><th colspan="3"></th></tr>'
+    + '<tr><th>Person</th><th>Date</th><th>Order</th>'
+    + '<th class="n">Time</th><th class="n">Tries</th><th class="n">Ease</th><th class="n">Clarity</th>'.repeat(2)
+    + '<th>Preferred</th><th>Comment and notes</th><th></th></tr></thead><tbody>'
+    + list.map((s, i) => '<tr><td><b>' + esc(s.participant) + '</b></td><td style="white-space:nowrap">' + esc(s.date) + '</td><td style="white-space:nowrap">' + esc(s.order) + '</td>'
+      + ['A', 'B'].map(v => '<td class="n">' + cell(s[v]) + '</td><td class="n">' + s[v].failed + '</td><td class="n">' + (s[v].ease ?? '–') + '</td><td class="n">' + (s[v].clarity ?? '–') + '</td>').join('')
+      + '<td>' + (prefName[s.preferred] || '–') + '</td>'
+      + '<td class="note">' + (s.comment ? '<b>Said:</b> ' + esc(s.comment) + '<br>' : '') + (s.notes ? '<b>Noticed:</b> ' + esc(s.notes) : '') + '</td>'
+      + '<td><button class="btn tiny" type="button" data-remove="' + i + '">Remove</button></td></tr>').join('')
+    + '</tbody>';
+}
+
+/* =========================================================
+   8. EXPORTING RESULTS (CSV opens in Google Sheets or Excel)
+   ========================================================= */
+function makeCSV() {
+  const head = ['participant', 'date', 'order',
+    'A_seconds', 'A_failed_tries', 'A_finished', 'A_ease', 'A_clarity',
+    'B_seconds', 'B_failed_tries', 'B_finished', 'B_ease', 'B_clarity',
+    'preferred', 'comment', 'researcher_notes'];
+  const q = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
+  const rows = loadSessions().map(s => [s.participant, s.date, s.order,
+    s.A.seconds, s.A.failed, s.A.finished, s.A.ease, s.A.clarity,
+    s.B.seconds, s.B.failed, s.B.finished, s.B.ease, s.B.clarity,
+    s.preferred, s.comment, s.notes].map(q).join(','));
+  return [head.join(',')].concat(rows).join('\n');
+}
+
+function setStatus(text) {
+  $('status').textContent = text;
+  clearTimeout(setStatus.t);
+  setStatus.t = setTimeout(() => { $('status').textContent = ''; }, 5000);
+}
+
+function copyCSV() {
+  const csv = makeCSV();
+  const fallback = () => {
+    $('csvBox').hidden = false;
+    $('csvBox').value = csv;
+    $('csvBox').select();
+    setStatus('Select all the text in the box below and copy it.');
+  };
+  try {
+    navigator.clipboard.writeText(csv)
+      .then(() => setStatus('Copied. Paste it into Google Sheets or Excel.'))
+      .catch(fallback);
+  } catch (e) { fallback(); }
+}
+
+// On claude.ai the page asks for permission to download; on your own website it downloads directly.
+let claudeDownloads = null;
+if (window.claude && window.claude.use) {
+  window.claude.use('downloads').then(d => { claudeDownloads = d; }).catch(() => {});
+}
+function downloadCSV() {
+  const csv = makeCSV();
+  const filename = 'oops-study-results.csv';
+  if (claudeDownloads) {
+    claudeDownloads.save({ filename, data: csv }).catch(() => setStatus('Download was cancelled. Use Copy instead.'));
+    return;
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setStatus('If nothing downloaded, use Copy instead.');
+}
+
+// a button that needs two clicks, for things that can't be undone
+function twoClick(btn, askText, action) {
+  if (btn.dataset.armed) { delete btn.dataset.armed; action(); return; }
+  const original = btn.textContent;
+  btn.dataset.armed = '1';
+  btn.textContent = askText;
+  setTimeout(() => { if (btn.dataset.armed) { delete btn.dataset.armed; btn.textContent = original; } }, 4000);
+}
+
+/* =========================================================
+   9. CONNECTING BUTTONS TO ACTIONS
+   ========================================================= */
+document.addEventListener('click', e => {
+  const go = e.target.closest('[data-go]');
+  if (go) { session = null; show(go.dataset.go); }
+  const demo = e.target.closest('[data-demo]');
+  if (demo) startDemo(demo.dataset.demo);
+  const rm = e.target.closest('[data-remove]');
+  if (rm) twoClick(rm, 'Sure?', () => {
+    const list = loadSessions();
+    list.splice(+rm.dataset.remove, 1);
+    saveSessions(list);
+    renderResults();
+  });
+});
+$('homeLink').onclick = () => { if (document.body.dataset.mode !== 'participant') { session = null; show('home'); } };
+$('stopBtn').onclick = function () { twoClick(this, 'Click again to stop', () => { session = null; this.textContent = 'Stop session'; show('home'); }); };
+$('startBtn').onclick = startSession;
+$('agree').onchange = () => { $('agreeBtn').disabled = !$('agree').checked; };
+$('agreeBtn').onclick = () => show('intro');
+$('introBtn').onclick = () => beginTask(0);
+$('signup').onsubmit = submitForm;
+$('stuckBtn').onclick = () => finishTask(false);
+$('showPass').onclick = () => {
+  const p = $('f-password');
+  p.type = p.type === 'password' ? 'text' : 'password';
+  $('showPass').textContent = p.type === 'password' ? 'Show' : 'Hide';
+};
+$('rateBtn').onclick = saveRating;
+$('prefChoices').onclick = e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  $('prefChoices').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b));
+  preference = b.dataset.v;
+  $('finishBtn').disabled = false;
+};
+$('finishBtn').onclick = finishSession;
+$('notesBtn').onclick = saveNotes;
+$('demoOther').onclick = () => startDemo($('demoOther').dataset.v);
+$('copyBtn').onclick = copyCSV;
+$('downloadBtn').onclick = downloadCSV;
+$('clearBtn').onclick = function () {
+  twoClick(this, 'Click again to delete everything', () => { saveSessions([]); this.textContent = 'Delete all results'; renderResults(); });
+};
+
+show('home');
+}
+</script>
+</body>
+</html>
